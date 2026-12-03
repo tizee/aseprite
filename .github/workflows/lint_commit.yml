@@ -6,6 +6,7 @@ on: [pull_request_target]
 jobs:
   lint_commits:
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     if: always() && github.repository == 'aseprite/aseprite'
     steps:
       - name: Lint PR commits
@@ -22,8 +23,8 @@ jobs:
                 error: "Empty line between commit title and body is missing",
               },
               {
-                pattern: /^.{0,72}(?:\r?\n(?:(.{0,72})|(.*?([a-z]+:\/\/)?(([a-zA-Z0-9_]|-)+\.)+[a-z]{2,}(:\d+)?([a-zA-Z_0-9@:%\+.~\?&/=]|-)+).*?))*$/,
-                error: "Commit message lines are too long (maximum allowed is 72 characters, except for URLs)",
+                pattern: /^.{0,100}(?:\r?\n(?:(.{0,100})|(.*?([a-z]+:\/\/)?(([a-zA-Z0-9_]|-)+\.)+[a-z]{2,}(:\d+)?([a-zA-Z_0-9@:%\+.~\?&/=]|-)+).*?))*$/,
+                error: "Commit message lines are too long (maximum allowed is 100 characters, except for URLs)",
               },
               {
                 pattern: /^.+[^.\n](\r?\n.*)*$/,
@@ -47,8 +48,11 @@ jobs:
             const commits = await github.paginate(opts);
 
             const errors = [];
-            for (const { sha, commit: { message } } of commits) {
+            for (const { sha, parents, commit: { message } } of commits) {
               const commitErrors = [];
+              if (parents.length > 1) {
+                commitErrors.push("Merge commits are not allowed; rebase your branch onto the target branch");
+              }
               for (const { pattern, error } of rules) {
                 if (!pattern.test(message)) {
                   commitErrors.push(error);
@@ -69,4 +73,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.LINT_COMMIT_TOKEN }}
         with:
-          msg: "Hi there!\n\nOne or more of the commit messages in this PR do not match our [code submission policy](https://github.com/aseprite/aseprite/blob/main/CONTRIBUTING.md), please check the `lint_commits` CI job for more details on which commits were flagged and why.\nPlease do not close this PR and open another, instead modify your commit message(s) with [git commit --amend](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/changing-a-commit-message) and force push those changes to update this PR."
+          msg: "Hi there!\n\nOne or more of the commits in this PR do not match our [code submission policy](https://github.com/aseprite/aseprite/blob/main/CONTRIBUTING.md), please check the `lint_commits` CI job for more details on which commits were flagged and why.\nPlease do not close this PR and open another. Instead, rebase your branch onto the target branch to remove merge commits, modify invalid commit messages with [git commit --amend](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/changing-a-commit-message) and force push those changes to update this PR."

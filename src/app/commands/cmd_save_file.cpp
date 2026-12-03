@@ -20,6 +20,7 @@
 #include "app/doc.h"
 #include "app/doc_undo.h"
 #include "app/file/file.h"
+#include "app/file/file_format.h"
 #include "app/file/gif_format.h"
 #include "app/file/png_format.h"
 #include "app/file_selector.h"
@@ -36,8 +37,7 @@
 #include "app/ui/status_bar.h"
 #include "base/convert_to.h"
 #include "base/fs.h"
-#include "base/scoped_value.h"
-#include "base/thread.h"
+#include "dio/file_format.h"
 #include "doc/mask.h"
 #include "doc/sprite.h"
 #include "doc/tag.h"
@@ -86,8 +86,7 @@ private:
 
 //////////////////////////////////////////////////////////////////////
 
-SaveFileBaseCommand::SaveFileBaseCommand(const char* id, CommandFlags flags)
-  : CommandWithNewParams<SaveFileParams>(id, flags)
+SaveFileBaseCommand::SaveFileBaseCommand(const char* id) : CommandWithNewParams<SaveFileParams>(id)
 {
 }
 
@@ -222,11 +221,23 @@ void SaveFileBaseCommand::saveDocumentInBackground(const Context* context,
   if (!fop)
     return;
 
-  if (resizeOnTheFly == ResizeOnTheFly::On)
-    fop->setOnTheFlyScale(scale);
+  if (!fop->hasError()) {
+    if (resizeOnTheFly == ResizeOnTheFly::On)
+      fop->setOnTheFlyScale(scale);
 
-  SaveFileJob job(fop.get(), params().ui());
-  job.showProgressWindow();
+    if (markAsSaved == MarkAsSaved::On) {
+      document->notifyBeforeSave();
+    }
+
+    if (fop->fileFormat() && fop->fileFormat()->dioFormat() >= dio::FileFormat::FIRST_CUSTOM) {
+      // Custom formats must run on the main thread
+      fop->operate();
+    }
+    else {
+      SaveFileJob job(fop.get(), params().ui());
+      job.showProgressWindow();
+    }
+  }
 
   if (fop->hasError()) {
     Console console;
@@ -250,6 +261,7 @@ void SaveFileBaseCommand::saveDocumentInBackground(const Context* context,
       document->markAsSaved();
       document->setFilename(filename);
       document->incrementVersion();
+      document->notifyAfterSave();
     }
 
     if (context->isUIAvailable() && params().ui()) {
@@ -269,7 +281,7 @@ protected:
   void onExecute(Context* context) override;
 };
 
-SaveFileCommand::SaveFileCommand() : SaveFileBaseCommand(CommandId::SaveFile(), CmdRecordableFlag)
+SaveFileCommand::SaveFileCommand() : SaveFileBaseCommand(CommandId::SaveFile())
 {
 }
 
@@ -310,8 +322,7 @@ protected:
   void onExecute(Context* context) override;
 };
 
-SaveFileAsCommand::SaveFileAsCommand()
-  : SaveFileBaseCommand(CommandId::SaveFileAs(), CmdRecordableFlag)
+SaveFileAsCommand::SaveFileAsCommand() : SaveFileBaseCommand(CommandId::SaveFileAs())
 {
 }
 
@@ -335,8 +346,7 @@ private:
   void moveToUndoState(Doc* doc, const undo::UndoState* state);
 };
 
-SaveFileCopyAsCommand::SaveFileCopyAsCommand()
-  : SaveFileBaseCommand(CommandId::SaveFileCopyAs(), CmdRecordableFlag)
+SaveFileCopyAsCommand::SaveFileCopyAsCommand() : SaveFileBaseCommand(CommandId::SaveFileCopyAs())
 {
 }
 
@@ -353,6 +363,7 @@ void SaveFileCopyAsCommand::onExecute(Context* context)
   doc::AniDir aniDirValue = params().aniDir();
   bool isPlaySubtags = params().playSubtags();
   bool isForTwitter = false;
+  bool isIgnoreEmpty = params().ignoreEmpty();
 
   if (params().ui() && context->isUIAvailable()) {
     ExportFileWindow win(doc);
@@ -395,6 +406,7 @@ void SaveFileCopyAsCommand::onExecute(Context* context)
     }
 
     win.remapWindow();
+    win.centerWindow();
     load_window_pos(&win, "ExportFile");
   again:;
     const bool result = win.show();
@@ -428,6 +440,7 @@ void SaveFileCopyAsCommand::onExecute(Context* context)
     aniDirValue = win.aniDirValue();
     isForTwitter = win.isForTwitter();
     isPlaySubtags = win.isPlaySubtags();
+    isIgnoreEmpty = win.isIgnoreEmpty();
   }
 
   gfx::PointF scaleXY(scale, scale);
@@ -496,6 +509,7 @@ void SaveFileCopyAsCommand::onExecute(Context* context)
     if (!bounds.isEmpty())
       params().bounds(bounds);
     params().playSubtags(isPlaySubtags);
+    params().ignoreEmpty(isIgnoreEmpty);
 
     // TODO This should be set as options for the specific encoder
     GifEncoderDurationFix fixGif(isForTwitter);

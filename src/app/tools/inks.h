@@ -1,5 +1,5 @@
 // Aseprite
-// Copyright (C) 2018-2024  Igara Studio S.A.
+// Copyright (C) 2018-present  Igara Studio S.A.
 // Copyright (C) 2001-2018  David Capello
 //
 // This program is distributed under the terms of
@@ -117,7 +117,8 @@ public:
         int color = (m_type == WithFg ? loop->getFgColor() : loop->getBgColor());
         loop->setPrimaryColor(color);
         loop->setSecondaryColor(color);
-      } break;
+        break;
+      }
     }
 
     // TODO support different ink types for tilemaps (even custom brushes,
@@ -291,9 +292,15 @@ public:
     if (m_createSlice)
       m_maxBounds |= rc;
     else {
-      rc &= loop->getDstImage()->bounds();
-      for (int v = rc.y; v < rc.y2(); ++v)
-        BaseInk::inkHline(rc.x, v, rc.x2() - 1, loop);
+      if (loop->isSelectionToolLoop()) {
+        rc &= loop->sprite()->bounds();
+        loop->addSelectionToolPoint(rc);
+      }
+      else {
+        rc &= loop->getDstImage()->bounds();
+        for (int v = rc.y; v < rc.y2(); ++v)
+          BaseInk::inkHline(rc.x, v, rc.x2() - 1, loop);
+      }
     }
   }
 
@@ -304,7 +311,8 @@ public:
       m_maxBounds = gfx::Rect(0, 0, 0, 0);
     }
     else {
-      m_maxBounds &= loop->getDstImage()->bounds();
+      m_maxBounds &= (loop->isSelectionToolLoop() ? loop->sprite()->bounds() :
+                                                    loop->getDstImage()->bounds());
       loop->onSliceRect(m_maxBounds);
     }
   }
@@ -456,9 +464,15 @@ public:
       m_maxBounds |= rc;
     }
     else {
-      rc &= loop->getDstImage()->bounds();
-      for (int v = rc.y; v < rc.y2(); ++v)
-        BaseInk::inkHline(rc.x, v, rc.x2() - 1, loop);
+      if (loop->isSelectionToolLoop()) {
+        rc &= loop->sprite()->bounds();
+        loop->addSelectionToolPoint(rc);
+      }
+      else {
+        rc &= loop->getDstImage()->bounds();
+        for (int v = rc.y; v < rc.y2(); ++v)
+          BaseInk::inkHline(rc.x, v, rc.x2() - 1, loop);
+      }
     }
   }
 

@@ -1,5 +1,5 @@
 // Aseprite
-// Copyright (C) 2018-2024  Igara Studio S.A.
+// Copyright (C) 2018-2025  Igara Studio S.A.
 // Copyright (C) 2001-2018  David Capello
 //
 // This program is distributed under the terms of
@@ -27,6 +27,9 @@ public:
   // General update. If an observer receives this event, it's because
   // anything in the document could be changed.
   virtual void onGeneralUpdate(DocEvent& ev) {}
+
+  virtual void onBeforeSave(DocEvent& ev) {}
+  virtual void onAfterSave(DocEvent& ev) {}
 
   virtual void onColorSpaceChanged(DocEvent& ev) {}
   virtual void onPixelFormatChanged(DocEvent& ev) {}
@@ -90,6 +93,8 @@ public:
 
   // Slices
   virtual void onSliceNameChange(DocEvent& ev) {}
+  virtual void onBeforeSlicesDuplication(DocEvent& ev) {}
+  virtual void onSliceDuplicated(DocEvent& ev) {}
 
   // The tileset has changed.
   virtual void onTilesetChanged(DocEvent& ev) {}
@@ -122,6 +127,9 @@ public:
   // Warning: This must be triggered from the UI thread (because
   // scripts will listen this event).
   virtual void onAfterAddTile(DocEvent& ev) {}
+
+  // When we are about to commit a transaction
+  virtual void onBeforeCommitTransaction(DocEvent& ev) {}
 };
 
 } // namespace app

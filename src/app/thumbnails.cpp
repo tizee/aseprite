@@ -1,5 +1,5 @@
 // Aseprite
-// Copyright (C) 2019-2025  Igara Studio S.A.
+// Copyright (C) 2019-present  Igara Studio S.A.
 // Copyright (C) 2018  David Capello
 // Copyright (C) 2016  Carlo Caputo
 //
@@ -10,6 +10,7 @@
   #include "config.h"
 #endif
 
+#include "app/color_spaces.h"
 #include "app/util/conversion_to_surface.h"
 #include "doc/blend_mode.h"
 #include "doc/cel.h"
@@ -21,7 +22,8 @@
 
 namespace app { namespace thumb {
 
-os::SurfaceRef get_cel_thumbnail(const doc::Cel* cel,
+os::SurfaceRef get_cel_thumbnail(ui::Display* display,
+                                 const doc::Cel* cel,
                                  const bool scaleUpToFit,
                                  const gfx::Size& fitInSize)
 {
@@ -46,7 +48,7 @@ os::SurfaceRef get_cel_thumbnail(const doc::Cel* cel,
                    cel,
                    cel->sprite(),
                    cel->image(),
-                   cel->layer(),
+                   cel->layer()->tileset(),
                    palette,
                    gfx::Rect(gfx::Point(0, 0), cel->bounds().size()),
                    gfx::Clip(gfx::Rect(gfx::Point(0, 0), newSize)),
@@ -55,7 +57,8 @@ os::SurfaceRef get_cel_thumbnail(const doc::Cel* cel,
 
   if (os::SurfaceRef thumbnail = os::System::instance()->makeRgbaSurface(
         thumbnailImage->width(),
-        thumbnailImage->height())) {
+        thumbnailImage->height(),
+        get_current_color_space(display))) {
     convert_image_to_surface(thumbnailImage.get(),
                              palette,
                              thumbnail.get(),

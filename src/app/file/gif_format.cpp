@@ -1,5 +1,5 @@
 // Aseprite
-// Copyright (C) 2018-2023  Igara Studio S.A.
+// Copyright (C) 2018-2025  Igara Studio S.A.
 // Copyright (C) 2001-2018  David Capello
 //
 // This program is distributed under the terms of
@@ -1073,7 +1073,9 @@ public:
 
   bool encode()
   {
-    writeHeader();
+    gifframe_t nframes = totalFrames();
+    // #4746: Use GIF 89a when there is more than one frame in the GIF.
+    writeHeader(nframes > 1);
     if (m_loop >= 0)
       writeLoopExtension();
 
@@ -1092,9 +1094,11 @@ public:
 
     // In this code "gifFrame" will be the GIF frame, and "frame" will
     // be the doc::Sprite frame.
-    gifframe_t nframes = totalFrames();
     for (gifframe_t gifFrame = 0; gifFrame < nframes; ++gifFrame) {
       ASSERT(frame_it != frame_end);
+      if (m_fop->isStop())
+        break;
+
       frame_t frame = *frame_it;
       ++frame_it;
 
@@ -1267,8 +1271,9 @@ private:
 
   doc::frame_t totalFrames() const { return m_fop->roi().frames(); }
 
-  void writeHeader()
+  void writeHeader(bool isGif89)
   {
+    EGifSetGifVersion(m_gifFile, isGif89);
     if (EGifPutScreenDesc(m_gifFile,
                           m_spriteBounds.w,
                           m_spriteBounds.h,
@@ -1401,7 +1406,7 @@ private:
           color_t color = *srcIt;
           int i;
 
-          if (rgba_geta(color) >= 128) {
+          if (rgba_geta(color) > 0) {
             i = framePalette.findExactMatch(rgba_getr(color),
                                             rgba_getg(color),
                                             rgba_getb(color),

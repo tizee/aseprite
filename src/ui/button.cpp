@@ -1,5 +1,5 @@
 // Aseprite UI Library
-// Copyright (C) 2019-2023  Igara Studio S.A.
+// Copyright (C) 2019-present  Igara Studio S.A.
 // Copyright (C) 2001-2018  David Capello
 //
 // This file is released under the terms of the MIT license.
@@ -73,6 +73,12 @@ bool ButtonBase::onProcessMessage(Message* msg)
           if (isSelected())
             setSelected(false);
         }
+        else if (m_behaviorType == kCheckWidget) {
+          // Focus from a label buddy also toggles the checkbox
+          auto* focusMsg = static_cast<FocusMessage*>(msg);
+          if (focusMsg->source() == FocusMessage::Source::Buddy)
+            setSelected(!isSelected());
+        }
 
         // TODO theme specific stuff
         invalidate();
@@ -100,7 +106,7 @@ bool ButtonBase::onProcessMessage(Message* msg)
             mnemonicPressed ||
             // Magnetic widget catches ENTERs
             (isFocusMagnet() && ((scancode == kKeyEnter) || (scancode == kKeyEnterPad)))) {
-            manager()->setFocus(this);
+            manager()->setFocus(this, FocusMessage::Source::Keyboard);
 
             // Dispatch focus movement messages (because the buttons
             // process them)
@@ -213,14 +219,16 @@ bool ButtonBase::onProcessMessage(Message* msg)
                 onRightClick();
               else
                 generateButtonSelectSignal();
-            } break;
+              break;
+            }
 
             case kCheckWidget: {
               // Fire onClick() event
               onClick();
 
               invalidate();
-            } break;
+              break;
+            }
 
             case kRadioWidget: {
               setSelected(false);
@@ -228,7 +236,8 @@ bool ButtonBase::onProcessMessage(Message* msg)
 
               // Fire onClick() event
               onClick();
-            } break;
+              break;
+            }
           }
         }
         return true;

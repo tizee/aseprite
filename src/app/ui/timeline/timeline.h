@@ -1,5 +1,5 @@
 // Aseprite
-// Copyright (C) 2018-2025  Igara Studio S.A.
+// Copyright (C) 2018-present  Igara Studio S.A.
 // Copyright (C) 2001-2018  David Capello
 //
 // This program is distributed under the terms of
@@ -13,6 +13,7 @@
 #include "app/docs_observer.h"
 #include "app/loop_tag.h"
 #include "app/pref/preferences.h"
+#include "app/ui/dockable.h"
 #include "app/ui/editor/editor_observer.h"
 #include "app/ui/input_chain_element.h"
 #include "app/ui/timeline/ani_controls.h"
@@ -73,7 +74,8 @@ class Timeline : public ui::Widget,
                  public DocObserver,
                  public EditorObserver,
                  public InputChainElement,
-                 public TagProvider {
+                 public TagProvider,
+                 public Dockable {
 public:
   using Range = view::Range;
   using RealRange = view::RealRange;
@@ -155,6 +157,14 @@ public:
 
   void clearAndInvalidateRange();
 
+  void refresh();
+
+  // Dockable impl
+  int dockableAt() const override
+  {
+    return ui::TOP | ui::BOTTOM | ui::LEFT | ui::RIGHT | ui::EXPANSIVE;
+  }
+
 protected:
   bool onProcessMessage(ui::Message* msg) override;
   void onInitTheme(ui::InitThemeEvent& ev) override;
@@ -215,6 +225,7 @@ protected:
 
 private:
   struct DrawCelData;
+  struct DrawTagsData;
 
   struct Hit {
     int part;
@@ -301,7 +312,8 @@ private:
                const layer_t layerIdx,
                const col_t col,
                const Cel* cel,
-               const DrawCelData* data);
+               const DrawCelData* data,
+               const DrawTagsData* tagsData);
   void drawCelLinkDecorators(ui::Graphics* g,
                              const gfx::Rect& bounds,
                              const Cel* cel,
@@ -309,7 +321,8 @@ private:
                              const bool is_active,
                              const bool is_hover,
                              const DrawCelData* data);
-  void drawTags(ui::Graphics* g);
+  void getDrawTagsData(DrawTagsData* tagsData);
+  void drawTags(ui::Graphics* g, const DrawTagsData* tagsData);
   void drawTagBraces(ui::Graphics* g,
                      gfx::Color tagColor,
                      const gfx::Rect& bounds,

@@ -635,6 +635,12 @@ void Window::onResize(ResizeEvent& ev)
   windowSetPosition(ev.bounds());
   // Fire Resize signal
   Resize(ev);
+
+  // After resizing/positioning a window, we have to update the active
+  // mouse widget, because the mouse might have been above a widget of
+  // this window that now has moved to other place.
+  if (auto* mgr = this->manager())
+    mgr->_updateMouseWidgets();
 }
 
 void Window::onSizeHint(SizeHintEvent& ev)
@@ -652,6 +658,7 @@ void Window::onSizeHint(SizeHintEvent& ev)
     if (m_titleLabel)
       maxSize.w = maxSize.h = 16 * guiscale();
 
+    int titleWidgetsWidth = 0;
     for (auto child : children()) {
       if (!child->isDecorative()) {
         reqSize = child->sizeHint(ev.fitInSize());
@@ -659,10 +666,13 @@ void Window::onSizeHint(SizeHintEvent& ev)
         maxSize.w = std::max(maxSize.w, reqSize.w);
         maxSize.h = std::max(maxSize.h, reqSize.h);
       }
+      else if (child->type() != WidgetType::kWindowTitleLabelWidget) {
+        titleWidgetsWidth += child->sizeHint().w;
+      }
     }
 
     if (m_titleLabel)
-      maxSize.w = std::max(maxSize.w, m_titleLabel->sizeHint().w);
+      maxSize.w = std::max(maxSize.w, m_titleLabel->sizeHint().w + titleWidgetsWidth);
 
     ev.setSizeHint(maxSize.w + border().width(), maxSize.h + border().height());
   }
@@ -882,7 +892,7 @@ void Window::moveWindow(const gfx::Rect& rect, bool use_blit)
 
     // Move the window's graphics
     Display* display = this->display();
-    Graphics g(display, display->backLayer()->surface(), 0, 0);
+    Graphics g(display);
     {
       IntersectClip clip(&g, man_pos);
       if (clip) {
